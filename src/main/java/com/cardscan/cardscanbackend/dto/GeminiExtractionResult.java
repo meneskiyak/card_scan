@@ -6,7 +6,6 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-// JSON'da olup burada olmayan alanları (örn: Gemini'ın eklediği) yok say
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class GeminiExtractionResult {
 
@@ -20,12 +19,18 @@ public class GeminiExtractionResult {
     private List<String> addresses;
 
     private List<SocialMediaAccount> socialMedia;
-    private List<String> tags;
+    private List<TagResult> tags;
 
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SocialMediaAccount {
         private String platform;
         private String url;
+    }
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class TagResult {
+        private String name;
+        private String category;
     }
 }

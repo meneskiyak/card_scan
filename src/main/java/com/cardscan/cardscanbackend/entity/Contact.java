@@ -13,15 +13,16 @@ import java.util.UUID;
 
 @Data
 @Entity
-@Table(name = "contacts")
+@Table(name = "contacts", indexes = {
+        @Index(name = "idx_contact_fullname", columnList = "fullName")
+})
 public class Contact {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "contact_id")
     private UUID contactId;
 
-    @Column(name = "full_name", nullable = false)
+    @Column(nullable = false)
     private String fullName;
 
     @Column(name = "title")

@@ -66,7 +66,8 @@ public class ContactDetailDTO {
         dto.setTags(contact.getTags().stream()
                 .map(tag -> new TagDTO(
                         tag.getTagId(),
-                        tag.getName()
+                        tag.getName(),
+                        tag.getCategory()
                 )).collect(Collectors.toList()));
 
         return dto;

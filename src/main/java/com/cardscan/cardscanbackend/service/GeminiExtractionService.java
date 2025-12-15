@@ -26,73 +26,72 @@ public class GeminiExtractionService {
 
     public GeminiExtractionResult extractEntities(String rawText) throws Exception {
         if (geminiApiKey == null || geminiApiKey.isEmpty()) {
-            throw new IllegalStateException("GEMINI_API_KEY ortam değişkeni bulunamadı veya boş!");
+            throw new IllegalStateException("GEMINI_API_KEY ortam değişkeni ayarlanmamış!");
         }
 
-        // PROMPT
+        // 1️⃣ PROMPT (Kategoriler ve Şirket kuralı dahil)
         String prompt = """
-                Aşağıdaki metin bir kartvizitten OCR (optik karakter tanıma) ile çıkarılmıştır.
-                Bu metni incele ve belirtilen JSON şemasına uygun olarak yapılandırılmış JSON formatında çıktı üret.
-                
-                Kurallar:
-                - Metinden sosyal medya hesaplarını (linkedin, github, twitter vb.) bul ve 'socialMedia' listesine ekle.
-                - Kartvizitin genel konusuna (örn: teknoloji, finans, sağlık) göre 1-3 adet 'tag' (etiket) oluştur. Ancak bu etiketleri belirgin etiketler oalcak şekilde ayarla.
-                - Tüm telefon, e-posta, adres ve web sitelerini ilgili listelere ekle.
-                
-                - 'organization' (şirket adı) alanı çok önemlidir.
-                - Şirket adı, kişi adından (fullName) ayrı bir yerde olabilir (örn: metnin sonunda, bir logonun altında).
-                - 'Enerji', 'Holding', 'Teknoloji', 'Ltd.', 'A.Ş.' gibi kurumsal ifadeler içeren veya metindeki diğer kişisel bilgilerden (telefon, email) ayrı duran marka adını bul ve 'organization' alanına ata.
-                - Kişi adlarını (örn: 'Elif Alemdar') 'organization' alanına atama.
-                
-                - Çıktı sadece ve sadece istenen JSON formatında olmalıdır.
-                
-                Metin:
-                """ + rawText;
+        Aşağıdaki metin bir kartvizitten OCR (optik karakter tanıma) ile çıkarılmıştır.
+        Bu metni incele ve belirtilen JSON şemasına uygun olarak yapılandırılmış JSON formatında çıktı üret.
+        
+        Kurallar:
+        - Metinden sosyal medya hesaplarını (linkedin, github, twitter vb.) bul ve 'socialMedia' listesine ekle.
+        - Tüm telefon, e-posta, adres ve web sitelerini ilgili listelere ekle.
+        
+        - 'organization' (şirket adı) alanı çok önemlidir.
+        - Şirket adı, kişi adından (fullName) ayrı bir yerde olabilir.
+        - 'Enerji', 'Holding', 'Teknoloji', 'Ltd.', 'A.Ş.' gibi kurumsal ifadeler içeren markayı bul ve 'organization' alanına ata.
+        
+        - 🔥 ETİKETLEME (TAGS) KURALLARI:
+        Kartvizitteki bilgilerden yola çıkarak 1-5 arası etiket (tag) oluştur.
+        Her etiket için şu kategorilerden birini seçmek ZORUNLUDUR:
+        1. WORK (İş, Sektör, Departman adları olmalı )
+        2. SCHOOL (Okul, Üniversite, Mezuniyet)
+        3. SERVICES (Verilen Hizmetler, Ürünler)
+        4. TITLE (Unvanlar: Doktor, Avukat, Mühendis, CEO)
+        5. PERSONAL (Kişisel ilgi alanları, aile vb.)
+        6. EVENT (Eğer kartvizit bir fuar veya etkinlikte verildiyse)
+        7. OTHER (Diğerleri)
+        
+        Çıktı sadece ve sadece istenen JSON formatında olmalıdır.
+        
+        Metin:
+        """ + rawText;
 
+        // 2️⃣ JSON ŞEMASI
         Map<String, Object> schema = Map.of(
                 "type", "OBJECT",
                 "properties", Map.of(
                         "fullName", Map.of("type", "STRING", "description", "Kişinin tam adı ve soyadı."),
-                        "title", Map.of("type", "STRING", "description", "Kişinin unvanı (örn: Yazılım Geliştirici)."),
-                        "organization", Map.of("type", "STRING", "description", "Kişinin çalıştığı şirket veya kurum adı."),
+                        "title", Map.of("type", "STRING", "description", "Kişinin unvanı."),
+                        "organization", Map.of("type", "STRING", "description", "Şirket veya kurum adı."),
 
-                        "phones", Map.of(
-                                "type", "ARRAY",
-                                "items", Map.of("type", "STRING"),
-                                "description", "Bulunan tüm telefon numaraları."
-                        ),
-                        "emails", Map.of(
-                                "type", "ARRAY",
-                                "items", Map.of("type", "STRING"),
-                                "description", "Bulunan tüm e-posta adresleri."
-                        ),
-                        "websites", Map.of(
-                                "type", "ARRAY",
-                                "items", Map.of("type", "STRING"),
-                                "description", "Bulunan tüm web siteleri (şirket veya kişisel)."
-                        ),
-                        "addresses", Map.of(
-                                "type", "ARRAY",
-                                "items", Map.of("type", "STRING"),
-                                "description", "Bulunan tüm fiziksel adresler."
-                        ),
+                        "phones", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
+                        "emails", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
+                        "websites", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
+                        "addresses", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")),
 
                         "socialMedia", Map.of(
                                 "type", "ARRAY",
-                                "description", "Bulunan sosyal medya hesapları.",
                                 "items", Map.of(
                                         "type", "OBJECT",
                                         "properties", Map.of(
-                                                "platform", Map.of("type", "STRING", "description", "Platform adı (örn: linkedin, github)."),
-                                                "url", Map.of("type", "STRING", "description", "Profil URL'si veya kullanıcı adı.")
+                                                "platform", Map.of("type", "STRING"),
+                                                "url", Map.of("type", "STRING")
                                         )
                                 )
                         ),
 
                         "tags", Map.of(
                                 "type", "ARRAY",
-                                "items", Map.of("type", "STRING"),
-                                "description", "Kartvizitin içeriğine göre önerilen etiketler (örn: teknoloji, finans)."
+                                "items", Map.of(
+                                        "type", "OBJECT",
+                                        "properties", Map.of(
+                                                "name", Map.of("type", "STRING"),
+                                                "category", Map.of("type", "STRING", "enum", List.of("WORK", "SCHOOL", "SERVICES", "PERSONAL", "EVENT", "TITLE", "OTHER"))
+                                        ),
+                                        "required", List.of("name", "category")
+                                )
                         )
                 ),
                 "required", List.of("fullName")
@@ -103,7 +102,6 @@ public class GeminiExtractionService {
                 "responseSchema", schema
         );
 
-        // API’ye gönderilecek JSON gövdesi
         Map<String, Object> requestBody = Map.of(
                 "contents", new Object[]{
                         Map.of("parts", new Object[]{
@@ -113,12 +111,12 @@ public class GeminiExtractionService {
                 "generationConfig", generationConfig
         );
 
-
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("x-goog-api-key", geminiApiKey);
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
         ResponseEntity<String> response = restTemplate.exchange(
                 geminiApiUrl, HttpMethod.POST, entity, String.class
         );
@@ -126,8 +124,7 @@ public class GeminiExtractionService {
         JsonNode root = objectMapper.readTree(response.getBody());
 
         if (!root.has("candidates") || root.path("candidates").isEmpty()) {
-            System.err.println("Gemini API'den 'candidates' alanı gelmedi. Yanıt: " + response.getBody());
-            throw new IOException("Gemini yanıtı işlenemedi (örn. güvenlik filtresi).");
+            throw new IOException("Gemini API'den geçerli bir yanıt alınamadı.");
         }
 
         String jsonText = root
@@ -136,11 +133,9 @@ public class GeminiExtractionService {
                 .path("text").asText(null);
 
         if (jsonText == null) {
-            throw new IOException("Gemini yanıtının yapısı bozuk. 'text' alanı bulunamadı.");
+            throw new IOException("Gemini yanıtının yapısı bozuk.");
         }
 
-        GeminiExtractionResult result = objectMapper.readValue(jsonText, GeminiExtractionResult.class);
-
-        return result;
+        return objectMapper.readValue(jsonText, GeminiExtractionResult.class);
     }
 }

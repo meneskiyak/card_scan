@@ -1,9 +1,6 @@
 package com.cardscan.cardscanbackend.service;
 
-import com.cardscan.cardscanbackend.dto.ContactDetailDTO;
-import com.cardscan.cardscanbackend.dto.ContactSummaryDTO;
-import com.cardscan.cardscanbackend.dto.CreateContactRequestDTO;
-import com.cardscan.cardscanbackend.dto.GeminiExtractionResult;
+import com.cardscan.cardscanbackend.dto.*;
 import com.cardscan.cardscanbackend.entity.*;
 import com.cardscan.cardscanbackend.repository.CompanyRepository;
 import com.cardscan.cardscanbackend.repository.ContactRepository;
@@ -61,9 +58,23 @@ public class ContactService {
 
         Set<Tag> tags = new HashSet<>();
         if (dto.getTags() != null) {
-            for (String tagName : dto.getTags()) {
-                Tag tag = tagRepository.findByName(tagName)
-                        .orElseGet(() -> tagRepository.save(new Tag(tagName)));
+
+            for (GeminiExtractionResult.TagResult tagResult : dto.getTags()) {
+
+
+                TagCategory category;
+                try {
+                    category = TagCategory.valueOf(tagResult.getCategory());
+                } catch (Exception e) {
+                    category = TagCategory.OTHER;
+                }
+
+                TagCategory finalCategory = category;
+
+
+                Tag tag = tagRepository.findByName(tagResult.getName())
+                        .orElseGet(() -> tagRepository.save(new Tag(tagResult.getName(), finalCategory)));
+
                 tags.add(tag);
             }
         }
@@ -150,7 +161,15 @@ public class ContactService {
         } else {
             dto.setOrganizationName(null);
         }
+        List<TagDTO> tagDTOs = contact.getTags().stream()
+                .map(tag -> new TagDTO(
+                        tag.getTagId(),
+                        tag.getName(),
+                        tag.getCategory()
+                ))
+                .collect(Collectors.toList());
 
+        dto.setTags(tagDTOs);
         return dto;
     }
 

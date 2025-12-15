@@ -39,7 +39,6 @@ public class ContactController {
         }
 
         try {
-            // OcrService artık sadece işleme yapar
             ProcessResponseDTO responseDTO = ocrService.processImageForEditing(file);
             return ResponseEntity.ok(responseDTO);
 
